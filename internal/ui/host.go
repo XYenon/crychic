@@ -292,7 +292,9 @@ func (a *App) sendKeyMode() config.SendKeyMode {
 }
 
 func (a *App) setSendKey(mode config.SendKeyMode) {
-	if mode != config.SendKeyShiftEnter {
+	switch mode {
+	case config.SendKeyShiftEnter, config.SendKeyCtrlEnter:
+	default:
 		mode = config.SendKeyEnter
 	}
 	a.savePrefs(func(p *config.Preferences) { p.SendKey = mode })

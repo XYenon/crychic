@@ -191,27 +191,40 @@ func (s *settingsState) generalPage(cx *core.Scope) core.Node {
 		},
 	}
 
-	sendKeyOptions := []adwToggleOption{
+	sendKeyHWOptions := []adwToggleOption{
 		{
-			LabelFunc: func() string {
-				if !hardwareKeyboard(cx) {
-					return locales.SettingsSendKeyKeyboard(cx)
-				}
-				return locales.SettingsSendKeyEnter(cx)
-			},
-			Active:  func() bool { return s.app.sendKeyMode() == config.SendKeyEnter },
-			OnPress: func() { s.app.setSendKey(config.SendKeyEnter) },
+			LabelFunc: func() string { return locales.SettingsSendKeyEnter(cx) },
+			Active:    func() bool { return s.app.sendKeyMode() == config.SendKeyEnter },
+			OnPress:   func() { s.app.setSendKey(config.SendKeyEnter) },
 		},
 		{
-			LabelFunc: func() string {
-				if !hardwareKeyboard(cx) {
-					return locales.SettingsSendKeyButton(cx)
-				}
-				return locales.SettingsSendKeyShiftEnter(cx)
-			},
-			Active:  func() bool { return s.app.sendKeyMode() == config.SendKeyShiftEnter },
-			OnPress: func() { s.app.setSendKey(config.SendKeyShiftEnter) },
+			LabelFunc: func() string { return locales.SettingsSendKeyShiftEnter(cx) },
+			Active:    func() bool { return s.app.sendKeyMode() == config.SendKeyShiftEnter },
+			OnPress:   func() { s.app.setSendKey(config.SendKeyShiftEnter) },
 		},
+		{
+			LabelFunc: func() string { return locales.SettingsSendKeyCtrlEnter(cx) },
+			Active:    func() bool { return s.app.sendKeyMode() == config.SendKeyCtrlEnter },
+			OnPress:   func() { s.app.setSendKey(config.SendKeyCtrlEnter) },
+		},
+	}
+	sendKeyTouchOptions := []adwToggleOption{
+		{
+			LabelFunc: func() string { return locales.SettingsSendKeyKeyboard(cx) },
+			Active:    func() bool { return s.app.sendKeyMode() == config.SendKeyEnter },
+			OnPress:   func() { s.app.setSendKey(config.SendKeyEnter) },
+		},
+		{
+			LabelFunc: func() string { return locales.SettingsSendKeyButton(cx) },
+			Active:    func() bool { return s.app.sendKeyMode() != config.SendKeyEnter },
+			OnPress:   func() { s.app.setSendKey(config.SendKeyShiftEnter) },
+		},
+	}
+	sendKeyValue := func() string {
+		if hardwareKeyboard(cx) {
+			return activeToggleLabel(sendKeyHWOptions)()
+		}
+		return activeToggleLabel(sendKeyTouchOptions)()
 	}
 	publicSearchOptions := []adwToggleOption{
 		{
@@ -255,8 +268,16 @@ func (s *settingsState) generalPage(cx *core.Scope) core.Node {
 				),
 			),
 			s.app.adwPreferencesGroupFunc(cx, func() string { return locales.SettingsGroupChat(cx) }, nil,
-				s.app.lockable(cx, "chat.send_key", func() string { return locales.SettingsSendKey(cx) }, activeToggleLabel(sendKeyOptions),
-					withTestID(s.app.adwInlineToggleRow(cx, func() string { return locales.SettingsSendKey(cx) }, sendKeyOptions), "settings-send-key"),
+				s.app.lockable(cx, "chat.send_key", func() string { return locales.SettingsSendKey(cx) }, sendKeyValue,
+					core.Show{
+						When: func() bool { return hardwareKeyboard(cx) },
+						Then: func(cx *core.Scope) core.Node {
+							return withTestID(s.app.adwInlineToggleRow(cx, func() string { return locales.SettingsSendKey(cx) }, sendKeyHWOptions), "settings-send-key")
+						},
+						Else: func(cx *core.Scope) core.Node {
+							return withTestID(s.app.adwInlineToggleRow(cx, func() string { return locales.SettingsSendKey(cx) }, sendKeyTouchOptions), "settings-send-key")
+						},
+					},
 				),
 				s.app.lockable(cx, "chat.public_room_search", func() string { return locales.SettingsPublicRoomSearch(cx) }, activeToggleLabel(publicSearchOptions),
 					withTestID(s.app.adwInlineToggleRow(cx, func() string { return locales.SettingsPublicRoomSearch(cx) }, publicSearchOptions), "settings-public-room-search"),

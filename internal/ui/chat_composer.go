@@ -108,11 +108,6 @@ func (a *App) chatComposer(cx *core.Scope, cs *composerState, currentRoom func()
 			return nil
 		}
 	})
-	cx.OnKeyWith("ctrl+enter", core.KeyOptions{When: core.KeyAlways}, func() {
-		if composerFocused.Get() {
-			sendCurrent(false)
-		}
-	})
 	cx.OnKeyWith("mod+shift+t", core.KeyOptions{When: core.KeyAlways, FocusWithin: composerInputRef}, func() {
 		a.triggerComposerTranslate(cx, cs, translateMenuOpen)
 	})
@@ -686,13 +681,13 @@ func (a *App) chatComposer(cx *core.Scope, cs *composerState, currentRoom func()
 										Suggest:   suggest,
 										Multiline: true,
 										SubmitBehaviorFunc: func() core.SubmitBehavior {
-											if a.sendKeyMode() == config.SendKeyShiftEnter {
+											if a.sendKeyMode() != config.SendKeyEnter {
 												return core.SubmitBehaviorNewline
 											}
 											return core.SubmitBehaviorSubmit
 										},
 										ReturnKeyTypeFunc: func() core.ReturnKeyType {
-											if a.sendKeyMode() == config.SendKeyShiftEnter {
+											if a.sendKeyMode() != config.SendKeyEnter {
 												return core.ReturnKeyDefault
 											}
 											return core.ReturnKeySend
@@ -785,10 +780,14 @@ func (a *App) chatComposer(cx *core.Scope, cs *composerState, currentRoom func()
 															return locales.ChatUploadWait(cx)
 														}
 													}
-													if a.sendKeyMode() == config.SendKeyShiftEnter {
+													switch a.sendKeyMode() {
+													case config.SendKeyShiftEnter:
 														return locales.ChatSendTooltipShiftEnter(cx)
+													case config.SendKeyCtrlEnter:
+														return locales.ChatSendTooltipCtrlEnter(cx)
+													default:
+														return locales.ChatSendTooltip(cx)
 													}
-													return locales.ChatSendTooltip(cx)
 												}),
 												OnPress: func(core.PressEvent) { sendCurrent(true) },
 												StyleFunc: func() core.Style {
@@ -853,6 +852,28 @@ func (a *App) chatComposer(cx *core.Scope, cs *composerState, currentRoom func()
 			}, Then: func(cx *core.Scope) core.Node {
 				cx.OnKeyWith("shift+enter", core.KeyOptions{When: core.KeyAlways, FocusWithin: composerInputRef}, func() {
 					sendCurrent(true)
+				})
+				return nil
+			}},
+			// Ctrl+Enter sends formatted when configured, with Ctrl+Shift+Enter for plain text;
+			// in other modes Ctrl+Enter sends plain text.
+			core.Show{When: func() bool {
+				return a.sendKeyMode() == config.SendKeyCtrlEnter && composerFocused.Get() && !composing.Get() && !suggestShown()
+			}, Then: func(cx *core.Scope) core.Node {
+				opts := core.KeyOptions{When: core.KeyAlways, FocusWithin: composerInputRef}
+				cx.OnKeyWith("ctrl+enter", opts, func() {
+					sendCurrent(true)
+				})
+				cx.OnKeyWith("ctrl+shift+enter", opts, func() {
+					sendCurrent(false)
+				})
+				return nil
+			}},
+			core.Show{When: func() bool {
+				return a.sendKeyMode() != config.SendKeyCtrlEnter && composerFocused.Get() && !composing.Get() && !suggestShown()
+			}, Then: func(cx *core.Scope) core.Node {
+				cx.OnKeyWith("ctrl+enter", core.KeyOptions{When: core.KeyAlways, FocusWithin: composerInputRef}, func() {
+					sendCurrent(false)
 				})
 				return nil
 			}},
